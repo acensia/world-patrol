@@ -22,6 +22,7 @@ export function buildSite(OUT) {
   });
   const put = (src, as) => { if (!src || !fs.existsSync(src)) return null; fs.copyFileSync(src, path.join(SITE, as)); files.push(as); return as; };
   const finds = readFindings().map(f => ({ ...f, img: put(f.shot, `img/${f.id}.jpg`), before: put(f.fix?.before, `img/${f.id}-before.jpg`), after: put(f.fix?.after, `img/${f.id}-after.jpg`), vid: vids.find(v => v.file === f.video) || null }));
+  const bySev = L => [...L].sort((a, b) => ['high', 'mid', 'low'].indexOf(a.sev) - ['high', 'mid', 'low'].indexOf(b.sev));
   const live = f => !['fixed', 'rejected', 'gone'].includes(f.status), n = s => finds.filter(f => f.sev === s && live(f)).length, open = finds.filter(live).length, count = st => finds.filter(f => f.status === st).length;
   const km = (vids.reduce((a, v) => a + (v.walked || 0), 0) / 1000).toFixed(2);
   const card = f => {
@@ -32,11 +33,14 @@ export function buildSite(OUT) {
     <p class="meta"><span class="no">${f.id}</span><span class="sev">${SEV[f.sev] || f.sev}</span><span class="cat">${esc(f.cat)}</span><span class="st">${STATUS[f.status] || esc(f.status)}</span></p>
     <h3>${esc(f.title)}</h3>
     <p class="where">${esc(f.place || '')}, ${p.lat}, ${p.lon}, ${esc(p.tod)}${f.world?.sha ? `, 본 commit ${esc(f.world.sha)}` : ''}${f.rechecks?.length ? `, 다시 봄 ${esc(f.rechecks.at(-1).world.sha)} (${f.rechecks.at(-1).result === 'gone' ? '사라짐' : '아직 있음'})` : ''}</p>
+    <div class="more">
     ${f.note ? `<p class="note">${esc(f.note)}</p>` : ''}
-    <div class="replay"><code>${esc(cmd)}</code><button type="button" data-copy="${esc(cmd)}">복사</button></div>
     ${f.evidence ? `<div class="ev"><p class="evh">조사: ${STATUS[['fixed', 'doubted', 'gone'].includes(f.status) ? 'confirmed' : f.status]}${f.evidence.confidence ? `, 확신 ${({ high: '높음', medium: '중간', low: '낮음' })[f.evidence.confidence]}` : ''}</p><p>${esc(f.evidence.summary)}</p>${f.evidence.real ? `<p><b>실제:</b> ${esc(f.evidence.real)}</p>` : ''}${f.evidence.sources.length ? `<ul>${f.evidence.sources.map(x => `<li><a href="${esc(x.url)}">${esc(x.title)}</a> (${esc(x.license)}): ${esc(x.shows)}</li>`).join('')}</ul>` : ''}${f.evidence.cause ? `<p><b>원인:</b> ${esc(f.evidence.cause)}</p>` : ''}${f.evidence.blocked ? `<p><b>결정 필요:</b> ${esc(f.evidence.blocked)}</p>` : ''}${f.evidence.fix_hint ? `<p><b>고칠 방향:</b> ${esc(f.evidence.fix_hint)}</p>` : ''}</div>` : ''}
     ${f.fix ? `<div class="ev fx"><p class="evh">고침${f.fix.pr ? `: <a href="${esc(f.fix.pr)}">${esc(f.fix.pr.replace(/^https?:\/\/github\.com\//, ''))}</a>` : ''}</p>${f.fix.summary ? `<p>${esc(f.fix.summary)}</p>` : ''}${f.before && f.after ? `<div class="ba"><figure><img src="${f.before}" alt="고치기 전" loading="lazy" /><figcaption>전</figcaption></figure><figure><img src="${f.after}" alt="고친 뒤" loading="lazy" /><figcaption>후</figcaption></figure></div>` : ''}</div>` : ''}
     ${f.reopen ? `<div class="ev"><p class="evh" style="color:var(--high)">다시 엶</p><p>${esc(f.reopen.note)}</p></div>` : ''}
+    </div>
+    <button type="button" class="morebtn" hidden aria-expanded="false">더 보기</button>
+    <div class="replay"><code>${esc(cmd)}</code><button type="button" data-copy="${esc(cmd)}">복사</button></div>
     ${f.vid ? `<p class="link"><a href="#walk-${f.vid.n}">이 장면이 찍힌 순찰 영상 ${f.vid.n}</a></p>` : ''}
   </div>
 </article>`;
@@ -80,10 +84,10 @@ button { font: 500 13px/1 var(--body); color: var(--ink); background: var(--shee
 button:hover { border-color: var(--ink); } button:focus-visible, a:focus-visible { outline: 2px solid var(--badge); outline-offset: 2px; }
 button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .cases { display: flex; flex-direction: column; gap: 16px; }
-.case { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); background: var(--sheet); border: 1px solid var(--line); border-left: 6px solid var(--low); }
+.case { display: grid; align-items: start; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); background: var(--sheet); border: 1px solid var(--line); border-left: 6px solid var(--low); }
 .case[data-sev="high"] { border-left-color: var(--high); } .case[data-sev="mid"] { border-left-color: var(--mid); }
 .case[hidden] { display: none; }
-.shot { display: block; background: #0c1116; } .shot img { display: block; width: 100%; height: 100%; max-width: 100%; object-fit: cover; aspect-ratio: 16 / 9; }
+.shot { display: block; background: #0c1116; } .shot img { display: block; width: 100%; height: auto; max-width: 100%; object-fit: cover; aspect-ratio: 16 / 9; }
 .body { padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .body p, .body h3 { margin: 0; }
 .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 600 12px/1 var(--mono); }
@@ -95,6 +99,10 @@ h3 { font-size: 18px; line-height: 1.4; text-wrap: balance; }
 .note { font-size: 15px; max-width: 65ch; }
 .replay { display: flex; gap: 8px; align-items: center; } .replay code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 400 12.5px/1 var(--mono); padding: 9px 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
 a { color: var(--badge); } .link { font-size: 14px; }
+.more { display: flex; flex-direction: column; gap: 8px; } .more.fold { max-height: 8.6em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.morebtn { align-self: flex-start; padding: 6px 10px; color: var(--badge); }
+details.done { border-top: 1px solid var(--line); padding-top: 14px; } details.done > summary { cursor: pointer; font: 700 20px/1.4 var(--body); } details.done > summary span { font: 400 14px/1 var(--mono); color: var(--soft); margin-left: 8px; }
+details.done .cases { margin-top: 16px; } details.done .case { opacity: .85; }
 .ev { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; } .ev ul { margin: 0; padding-left: 18px; } .ev li { overflow-wrap: anywhere; }
 .evh { font: 600 12px/1.4 var(--mono); color: var(--badge); } .case[data-status="rejected"] { opacity: .72; } .case[data-status="fixed"] { border-left-color: var(--ok); } .fx .evh { color: var(--ok); }
 .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ba figure { margin: 0; } .ba img { display: block; width: 100%; max-width: 100%; } .ba figcaption { font: 400 12px/1.6 var(--mono); color: var(--soft); }
@@ -117,15 +125,19 @@ a { color: var(--badge); } .link { font-size: 14px; }
   </ul>
 </header>
 <section>
-  <div class="bar"><h2>기록</h2>
+  <div class="bar"><h2>남은 기록</h2>
     <div class="filters" role="group" aria-label="심각도로 거르기">
-      <button type="button" data-f="all" aria-pressed="true">모두 ${finds.length}</button><button type="button" data-f="high" aria-pressed="false">높음 ${finds.filter(f => f.sev === 'high').length}</button><button type="button" data-f="mid" aria-pressed="false">중간 ${finds.filter(f => f.sev === 'mid').length}</button><button type="button" data-f="low" aria-pressed="false">낮음 ${finds.filter(f => f.sev === 'low').length}</button>
+      ${['all', 'high', 'mid', 'low'].map((k, i) => `<button type="button" data-f="${k}" aria-pressed="${!i}">${k === 'all' ? '모두' : SEV[k]} ${finds.filter(f => live(f) && (k === 'all' || f.sev === k)).length}</button>`).join('')}
     </div>
   </div>
 </section>
 <section class="cases">
-${finds.length ? [...finds].sort((a, b) => ['high', 'mid', 'low'].indexOf(a.sev) - ['high', 'mid', 'low'].indexOf(b.sev)).map(card).join('\n') : '<p class="empty">아직 기록이 없습니다.</p>'}
+${finds.some(live) ? bySev(finds.filter(live)).map(card).join('\n') : '<p class="empty">남은 기록이 없습니다.</p>'}
 </section>
+${finds.some(f => !live(f)) ? `<details class="done"><summary>처리된 기록<span>${finds.filter(f => !live(f)).length}건: 고침, 다른 commit 으로 사라짐, 오류 아님</span></summary>
+<section class="cases">
+${bySev(finds.filter(f => !live(f))).map(card).join('\n')}
+</section></details>` : ''}
 <section><h2>순찰 영상</h2></section>
 <section class="walks">
 ${vids.length ? vids.map(walk).join('\n') : '<p class="empty">아직 영상이 없습니다.</p>'}
@@ -135,8 +147,21 @@ ${vids.length ? vids.map(walk).join('\n') : '<p class="empty">아직 영상이 �
 <script>
 document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  document.querySelectorAll('.case').forEach(c => { c.hidden = b.dataset.f !== 'all' && c.dataset.sev !== b.dataset.f; });
+  document.querySelectorAll('main > .cases .case').forEach(c => { c.hidden = b.dataset.f !== 'all' && c.dataset.sev !== b.dataset.f; });
 }));
+// 긴 기록은 접어 두고 '더 보기'로 편다. 넘치지 않는 기록에는 단추를 달지 않는다.
+const fold = () => document.querySelectorAll('.more').forEach(m => {
+  const b = m.nextElementSibling; if (b.dataset.open) return;
+  m.classList.add('fold'); const long = m.scrollHeight > m.clientHeight + 8;
+  m.classList.toggle('fold', long); b.hidden = !long;
+});
+document.querySelectorAll('.morebtn').forEach(b => b.addEventListener('click', () => {
+  const m = b.previousElementSibling, open = m.classList.toggle('fold') === false;
+  b.dataset.open = open ? '1' : ''; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '접기' : '더 보기';
+}));
+fold(); addEventListener('load', fold); document.fonts?.ready.then(fold);
+document.querySelector('details.done')?.addEventListener('toggle', fold);
+if (location.hash.startsWith('#case-') && document.querySelector('details.done ' + location.hash)) document.querySelector('details.done').open = true;
 document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사됨'; } catch { b.textContent = '직접 골라 복사하세요'; }
   setTimeout(() => { b.textContent = '복사'; }, 1600);
