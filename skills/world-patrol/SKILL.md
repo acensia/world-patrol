@@ -36,7 +36,7 @@ A finding moves through three agents, each leaving its part in `out/agent-walk/`
 
 1. Patrol (this skill) sees it: `open`.
 2. the investigator (`patrol-investigator` agent in Claude Code, `patrol-investigate` skill or `patrol_investigator` agent in Codex) checks real sources and attaches evidence with `evidence <id> --file`: `confirmed`, `rejected` or `needs-info`.
-3. the fixer (`world-fixer` agent in Claude Code, `world-fix` skill or `world_fixer` agent in Codex) takes one `confirmed` finding, captures `replay <id> --as before`, fixes the cause, captures `--as after`, opens a draft PR with the evidence and both captures, and closes it with `fix <id> --pr <url>`: `fixed`.
+3. the fixer (`world-fixer` agent in Claude Code, `world-fix` skill or `world_fixer` agent in Codex) takes one `confirmed` finding, captures `replay <id> --as before`, fixes the cause, captures `--as after`, opens a draft PR with the evidence and both captures, and records it with `fix <id> --pr <url>`. From then on the status follows the PR: `pr-draft`, `pr`, `pr-merged` or `pr-closed` (`upstream` refreshes it).
 
 Never skip step 2: a patrol note is an observation, not proof that the real place differs.
 

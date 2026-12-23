@@ -69,11 +69,15 @@ export const readFindings = () => (fs.existsSync(FINDINGS) ? fs.readFileSync(FIN
   const reopen = side('reopen', f.id), after = t => reopen && (!t || reopen.at > t);
   // needs-decision: 오류는 확인됐지만 어느 쪽으로 고칠지 관리자가 정해야 함 (evidence.blocked 에 이유). fixer 는 손대지 않는다.
   const base = evidence ? (evidence.verdict === 'confirmed' && evidence.blocked ? 'needs-decision' : VERDICTS[evidence.verdict]) : 'open';
-  return { ...f, evidence, fix, rechecks, reopen, status: fix?.after ? (after(fix.at) ? 'doubted' : 'fixed') : gone && !after(rechecks.at(-1).at) ? 'gone' : base };
+  // 고친 뒤의 상태는 PR 을 따른다: fixed(전후 화면은 있으나 PR 없음) -> pr-draft | pr(열림) -> pr-merged(끝) | pr-closed(merge 없이 닫힘, 다시 할 일).
+  // PR 상태는 fix --pr 와 upstream 명령이 GitHub 에서 읽어 fixes/<id>.json 에 적어 둔다. doubted: 고친 뒤 다시 열림(수정이 의심스러움).
+  const prStatus = !fix?.pr ? 'fixed' : fix.prState === 'MERGED' ? 'pr-merged' : fix.prState === 'CLOSED' ? 'pr-closed' : fix.prDraft ? 'pr-draft' : 'pr';
+  return { ...f, evidence, fix, rechecks, reopen, doubted: !!(fix?.after && after(fix.at)), status: fix?.after ? prStatus : gone && !after(rechecks.at(-1).at) ? 'gone' : base };
 });
 // 세상의 판(版): 어느 commit 의 세상을 보고 적었는지. main 에 commit 이 계속 올라오므로 기록, 다시 보기, 영상마다 남긴다.
 const sh = (args, cwd = ROOT) => { try { return execFileSync(args[0], args.slice(1), { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 const worldRev = () => ({ sha: sh(['git', 'rev-parse', '--short=9', 'HEAD']) || null, branch: sh(['git', 'rev-parse', '--abbrev-ref', 'HEAD']) || null, dirty: !!sh(['git', 'status', '--porcelain', '--untracked-files=no']) });
+const prState = url => { try { const j = JSON.parse(sh(['gh', 'pr', 'view', url, '--json', 'state,isDraft,mergeable,mergeStateStatus,reviewDecision'], HOME) || 'null'); return j && { prState: j.state, prDraft: !!j.isDraft, prMergeable: j.mergeable, prReview: j.reviewDecision || null, prAt: new Date().toISOString() }; } catch { return null; } };
 // 조사 결과 검사: 근거 없는 판정을 받지 않는다. 출처마다 주소, 무엇을 확인했는지, 이용 조건이 있어야 한다.
 function checkEvidence(e) {
   const bad = [];
@@ -407,8 +411,9 @@ async function main() {
     if (!f) { console.error('[FAIL] agent-walk: fix <id> [--pr 주소] [--branch 이름] [--summary 한 줄]'); process.exit(1); }
     const D = path.join(OUT, 'fixes'), shot = t => (fs.existsSync(path.join(D, `${id}-${t}.jpg`)) ? path.join(D, `${id}-${t}.jpg`) : null), str = v => (v && v !== true ? String(v) : undefined);
     if (!shot('before') || !shot('after')) { console.error(`[FAIL] agent-walk: 먼저 고치기 전에 replay ${id} --as before, 고친 뒤 replay ${id} --as after`); process.exit(1); }
-    const cur = side('fixes', id) || {}, fx = { ...cur, before: shot('before'), after: shot('after'), pr: str(a.pr) ?? cur.pr, branch: str(a.branch) ?? cur.branch, summary: str(a.summary) ?? cur.summary, at: new Date().toISOString() };
-    fs.writeFileSync(path.join(D, id + '.json'), JSON.stringify(fx, null, 1)); writeReport(); print({ ok: true, id, status: 'fixed', ...fx }); return;
+    const cur = side('fixes', id) || {}, fx = { ...cur, before: shot('before'), after: shot('after'), pr: str(a.pr) ?? cur.pr, branch: str(a.branch) ?? cur.branch, summary: str(a.summary) ?? cur.summary, at: cur.at || new Date().toISOString() };
+    if (fx.pr) Object.assign(fx, prState(fx.pr) || {});
+    fs.writeFileSync(path.join(D, id + '.json'), JSON.stringify(fx, null, 1)); writeReport(); print({ ok: true, id, status: readFindings().find(x => x.id === id).status, ...fx }); return;
   }
   if (cmd === 'seen') { // 다시 보기(replay --as recheck)의 판정: 아직 있다(still) 또는 사라졌다(gone)
     const id = String(a._[0] || '').toUpperCase(), f = readFindings().find(x => x.id === id), result = a.gone ? 'gone' : a.still ? 'still' : null, world = worldRev();
@@ -435,8 +440,12 @@ async function main() {
       const dirs = {}; for (const f of c.files || []) { const k = f.split('/').slice(0, 2).join('/'); dirs[k] = (dirs[k] || 0) + 1; }
       Object.assign(out, { newCommits: c.n ?? null, commits: (c.commits || []).slice(-30), changed: dirs, worldChanged: (c.files || []).length >= 300 ? 'unknown (GitHub 가 바뀐 파일을 300개까지만 알려 줌, 차이가 큼)' : (c.files || []).some(f => /^(public\/(chunks|korea|data|zones|textures)|src|scripts\/(build|bake))/.test(f)) });
     } else out.newCommits = st.sha ? 0 : null;
-    out.prs = readFindings().filter(f => f.fix?.pr).map(f => ({ id: f.id, pr: f.fix.pr, ...JSON.parse(gh(['pr', 'view', f.fix.pr, '--json', 'state,isDraft,mergeable,mergeStateStatus,reviewDecision']) || '{}') }));
-    out.toRecheck = readFindings().filter(f => !['fixed', 'rejected', 'gone'].includes(f.status)).map(f => f.id);
+    out.prs = readFindings().filter(f => f.fix?.pr).map(f => { // PR 상태를 읽어 기록에도 적는다 (상태가 여기서 나온다)
+      const st2 = prState(f.fix.pr), file = path.join(OUT, 'fixes', f.id + '.json');
+      if (st2) fs.writeFileSync(file, JSON.stringify({ ...side('fixes', f.id), ...st2 }, null, 1));
+      return { id: f.id, pr: f.fix.pr, ...(st2 || { error: 'PR 상태를 읽지 못함' }), status: readFindings().find(x => x.id === f.id).status };
+    });
+    out.toRecheck = readFindings().filter(f => !['pr-merged', 'rejected', 'gone'].includes(f.status)).map(f => f.id);
     if (a.mark) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(F, JSON.stringify({ sha: head, at: new Date().toISOString() })); out.marked = head.slice(0, 9); }
     print(out); return;
   }

@@ -7,7 +7,7 @@ import { readFindings } from './agent-walk.mjs';
 
 const rows = f => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SEV = { high: '높음', mid: '중간', low: '낮음' }, STATUS = { open: '조사 전', confirmed: '실제와 다름 확인', rejected: '오류 아님', 'needs-info': '자료 부족', fixed: '고침', gone: '다른 commit 으로 사라짐', 'needs-decision': '확인됨, 고칠 방향 결정 필요', doubted: '고쳤으나 의문' };
+const SEV = { high: '높음', mid: '중간', low: '낮음' }, STATUS = { open: '조사 전', confirmed: '실제와 다름 확인', rejected: '오류 아님', 'needs-info': '자료 부족', fixed: '고침, PR 없음', 'pr-draft': 'PR 초안', pr: 'PR 열림', 'pr-merged': 'PR merge 됨', 'pr-closed': 'PR 닫힘 (merge 안 됨)', gone: '다른 commit 으로 사라짐', 'needs-decision': '확인됨, 고칠 방향 결정 필요', doubted: '고쳤으나 의문' };
 
 export function buildSite(OUT) {
   const SITE = path.join(OUT, 'site');
@@ -23,19 +23,19 @@ export function buildSite(OUT) {
   const put = (src, as) => { if (!src || !fs.existsSync(src)) return null; fs.copyFileSync(src, path.join(SITE, as)); files.push(as); return as; };
   const finds = readFindings().map(f => ({ ...f, img: put(f.shot, `img/${f.id}.jpg`), before: put(f.fix?.before, `img/${f.id}-before.jpg`), after: put(f.fix?.after, `img/${f.id}-after.jpg`), vid: vids.find(v => v.file === f.video) || null }));
   const bySev = L => [...L].sort((a, b) => ['high', 'mid', 'low'].indexOf(a.sev) - ['high', 'mid', 'low'].indexOf(b.sev));
-  const live = f => !['fixed', 'rejected', 'gone'].includes(f.status), n = s => finds.filter(f => f.sev === s && live(f)).length, open = finds.filter(live).length, count = st => finds.filter(f => f.status === st).length;
+  const live = f => !['pr-merged', 'rejected', 'gone'].includes(f.status), isPr = f => f.status.startsWith('pr') || f.status === 'fixed', n = s => finds.filter(f => f.sev === s && live(f)).length, open = finds.filter(live).length, count = st => finds.filter(f => f.status === st).length;
   const km = (vids.reduce((a, v) => a + (v.walked || 0), 0) / 1000).toFixed(2);
   const card = f => {
     const p = f.pose, cmd = `__game.shot(${p.lat}, ${p.lon}, ${p.heading}, ${p.eye}, ${p.pitch}, ${p.fov}, 0)`;
     return `<article class="case" data-sev="${f.sev}" data-status="${esc(f.status)}" id="case-${f.id.toLowerCase()}">
   ${f.img ? `<a class="shot" href="${f.img}"><img src="${f.img}" alt="${esc(f.title)}" loading="lazy" /></a>` : ''}
   <div class="body">
-    <p class="meta"><span class="no">${f.id}</span><span class="sev">${SEV[f.sev] || f.sev}</span><span class="cat">${esc(f.cat)}</span><span class="st">${STATUS[f.status] || esc(f.status)}</span></p>
+    <p class="meta"><span class="no">${f.id}</span><span class="sev">${SEV[f.sev] || f.sev}</span><span class="cat">${esc(f.cat)}</span><span class="st">${STATUS[f.status] || esc(f.status)}</span>${f.doubted ? '<span class="st" style="color:var(--high);border-color:var(--high)">수정에 의문</span>' : ''}</p>
     <h3>${esc(f.title)}</h3>
     <p class="where">${esc(f.place || '')}, ${p.lat}, ${p.lon}, ${esc(p.tod)}${f.world?.sha ? `, 본 commit ${esc(f.world.sha)}` : ''}${f.rechecks?.length ? `, 다시 봄 ${esc(f.rechecks.at(-1).world.sha)} (${f.rechecks.at(-1).result === 'gone' ? '사라짐' : '아직 있음'})` : ''}</p>
     <div class="more">
     ${f.note ? `<p class="note">${esc(f.note)}</p>` : ''}
-    ${f.evidence ? `<div class="ev"><p class="evh">조사: ${STATUS[['fixed', 'doubted', 'gone'].includes(f.status) ? 'confirmed' : f.status]}${f.evidence.confidence ? `, 확신 ${({ high: '높음', medium: '중간', low: '낮음' })[f.evidence.confidence]}` : ''}</p><p>${esc(f.evidence.summary)}</p>${f.evidence.real ? `<p><b>실제:</b> ${esc(f.evidence.real)}</p>` : ''}${f.evidence.sources.length ? `<ul>${f.evidence.sources.map(x => `<li><a href="${esc(x.url)}">${esc(x.title)}</a> (${esc(x.license)}): ${esc(x.shows)}</li>`).join('')}</ul>` : ''}${f.evidence.cause ? `<p><b>원인:</b> ${esc(f.evidence.cause)}</p>` : ''}${f.evidence.blocked ? `<p><b>결정 필요:</b> ${esc(f.evidence.blocked)}</p>` : ''}${f.evidence.fix_hint ? `<p><b>고칠 방향:</b> ${esc(f.evidence.fix_hint)}</p>` : ''}</div>` : ''}
+    ${f.evidence ? `<div class="ev"><p class="evh">조사: ${STATUS[isPr(f) || f.status === 'gone' ? 'confirmed' : f.status]}${f.evidence.confidence ? `, 확신 ${({ high: '높음', medium: '중간', low: '낮음' })[f.evidence.confidence]}` : ''}</p><p>${esc(f.evidence.summary)}</p>${f.evidence.real ? `<p><b>실제:</b> ${esc(f.evidence.real)}</p>` : ''}${f.evidence.sources.length ? `<ul>${f.evidence.sources.map(x => `<li><a href="${esc(x.url)}">${esc(x.title)}</a> (${esc(x.license)}): ${esc(x.shows)}</li>`).join('')}</ul>` : ''}${f.evidence.cause ? `<p><b>원인:</b> ${esc(f.evidence.cause)}</p>` : ''}${f.evidence.blocked ? `<p><b>결정 필요:</b> ${esc(f.evidence.blocked)}</p>` : ''}${f.evidence.fix_hint ? `<p><b>고칠 방향:</b> ${esc(f.evidence.fix_hint)}</p>` : ''}</div>` : ''}
     ${f.fix ? `<div class="ev fx"><p class="evh">고침${f.fix.pr ? `: <a href="${esc(f.fix.pr)}">${esc(f.fix.pr.replace(/^https?:\/\/github\.com\//, ''))}</a>` : ''}</p>${f.fix.summary ? `<p>${esc(f.fix.summary)}</p>` : ''}${f.before && f.after ? `<div class="ba"><figure><img src="${f.before}" alt="고치기 전" loading="lazy" /><figcaption>전</figcaption></figure><figure><img src="${f.after}" alt="고친 뒤" loading="lazy" /><figcaption>후</figcaption></figure></div>` : ''}</div>` : ''}
     ${f.reopen ? `<div class="ev"><p class="evh" style="color:var(--high)">다시 엶</p><p>${esc(f.reopen.note)}</p></div>` : ''}
     </div>
@@ -104,7 +104,7 @@ a { color: var(--badge); } .link { font-size: 14px; }
 details.done { border-top: 1px solid var(--line); padding-top: 14px; } details.done > summary { cursor: pointer; font: 700 20px/1.4 var(--body); } details.done > summary span { font: 400 14px/1 var(--mono); color: var(--soft); margin-left: 8px; }
 details.done .cases { margin-top: 16px; } details.done .case { opacity: .85; }
 .ev { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; } .ev ul { margin: 0; padding-left: 18px; } .ev li { overflow-wrap: anywhere; }
-.evh { font: 600 12px/1.4 var(--mono); color: var(--badge); } .case[data-status="rejected"] { opacity: .72; } .case[data-status="fixed"] { border-left-color: var(--ok); } .fx .evh { color: var(--ok); }
+.evh { font: 600 12px/1.4 var(--mono); color: var(--badge); } .case[data-status="rejected"] { opacity: .72; } .case[data-status="pr-merged"] { border-left-color: var(--ok); } .fx .evh { color: var(--ok); }
 .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ba figure { margin: 0; } .ba img { display: block; width: 100%; max-width: 100%; } .ba figcaption { font: 400 12px/1.6 var(--mono); color: var(--soft); }
 .walks { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .walk { margin: 0; background: var(--sheet); border: 1px solid var(--line); display: flex; flex-direction: column; }
@@ -121,7 +121,7 @@ details.done .cases { margin-top: 16px; } details.done .case { opacity: .85; }
   <h1>세상 순찰 기록</h1>
   <p class="lead">에이전트가 시민 눈높이(1.6 m)로 실제 걷기 속도와 충돌 그대로 걸어 다니며 본 것 가운데, 세상이 잘못 만들어진 곳을 적었습니다. 화질이나 그리기 성능 문제는 여기 적지 않습니다.</p>
   <ul class="tally">
-    <li><b>${open}</b>남은 기록</li><li><b>${count('confirmed')}</b>확인됨</li><li><b>${count('fixed')}</b>고침</li><li class="high"><b>${n('high')}</b>높음</li><li class="mid"><b>${n('mid')}</b>중간</li><li class="low"><b>${n('low')}</b>낮음</li><li><b>${vids.length}</b>순찰 영상</li><li><b>${km}</b>km 걸음</li>
+    <li><b>${open}</b>남은 기록</li><li><b>${count('confirmed')}</b>확인됨</li><li><b>${finds.filter(f => ['pr', 'pr-draft'].includes(f.status)).length}</b>PR 열림</li><li><b>${count('pr-merged')}</b>PR merge 됨</li><li class="high"><b>${n('high')}</b>높음</li><li class="mid"><b>${n('mid')}</b>중간</li><li class="low"><b>${n('low')}</b>낮음</li><li><b>${vids.length}</b>순찰 영상</li><li><b>${km}</b>km 걸음</li>
   </ul>
 </header>
 <section>
@@ -134,7 +134,7 @@ details.done .cases { margin-top: 16px; } details.done .case { opacity: .85; }
 <section class="cases">
 ${finds.some(live) ? bySev(finds.filter(live)).map(card).join('\n') : '<p class="empty">남은 기록이 없습니다.</p>'}
 </section>
-${finds.some(f => !live(f)) ? `<details class="done"><summary>처리된 기록<span>${finds.filter(f => !live(f)).length}건: 고침, 다른 commit 으로 사라짐, 오류 아님</span></summary>
+${finds.some(f => !live(f)) ? `<details class="done"><summary>처리된 기록<span>${finds.filter(f => !live(f)).length}건: PR merge 됨, 다른 commit 으로 사라짐, 오류 아님</span></summary>
 <section class="cases">
 ${bySev(finds.filter(f => !live(f))).map(card).join('\n')}
 </section></details>` : ''}
