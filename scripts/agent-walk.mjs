@@ -153,7 +153,7 @@ function pageInit(cfg) {
   // 걷기: 이동 키를 누른 채 세상을 speed 배로 감는다. 1.5초(세상 시간) 동안 거의 못 나아가면 막힌 것으로 본다.
   W.walk = async ({ m, run, speed = 4, follow = null, off = 2.5 }) => {
     const v = run ? 5 : 1.4, limit = m / v * 2.5 + 4, step = speed / 60;
-    let d = 0, t = 0, stall = 0, lx = P.x, lz = P.z, blocked = false, lost = false, detours = 0, side = 0;
+    let d = 0, t = 0, stall = 0, lx = P.x, lz = P.z, blocked = false, lost = false, detours = 0, side = 0, tries = 0, base = W.h, dAt = 0, mid = -1;
     g.keys.add('KeyW'); if (run) g.keys.add('ShiftLeft');
     try {
       while (d < m && t < limit) {
@@ -163,16 +163,25 @@ function pageInit(cfg) {
           if (!r) { lost = true; break; }
           let dx = r.dx, dz = r.dz; const fx = sin(W.h), fz = -cos(W.h);
           if (dx * fx + dz * fz < 0) { dx = -dx; dz = -dz; }
-          const k = (follow === 'left' ? -1 : 1) * ((+r.w || 6) / 2 + off), tx = r.x + dx * 8 - dz * k, tz = r.z + dz * 8 + dx * k;
+          // 막혀서 비켜 간 뒤 20 m 는 길 가운데를 걷는다: 좁은 골목은 길가 자리가 건물 안이라 다시 벽으로 들어간다
+          const k = d < mid ? 0 : (follow === 'left' ? -1 : 1) * ((+r.w || 6) / 2 + off), tx = r.x + dx * 8 - dz * k, tz = r.z + dz * 8 + dx * k;
           const want = atan2(tx - P.x, -(tz - P.z)), dh = atan2(sin(want - W.h), cos(want - W.h));
-          W.h += Math.max(-.12, Math.min(.12, dh));
+          W.h += Math.max(-.12, Math.min(.12, dh)); base = W.h;
         }
         W.sync(); g.tick(speed); t += step;
         const s = hypot(P.x - lx, P.z - lz); d += s; lx = P.x; lz = P.z;
         stall = s < v * step * .15 ? stall + step : 0;
         if (stall > 1.5) {
-          // 길가를 따라 걷다 막히면 사람처럼 옆으로 비켜 간다: 먼저 차도 쪽, 다음엔 건물 쪽으로 70도 틀어 3초. 네 번까지.
-          if (follow && detours < 4) { W.h += (follow === 'left' ? 1 : -1) * (detours % 2 ? -1 : 1) * 1.2; detours++; side = 3; stall = 0; continue; }
+          // 길가를 따라 걷다 막히면 사람처럼 비켜 간다. 길이 뻗은 쪽(base)을 기준으로 차도 쪽 70도, 건물 쪽 70도, 더 크게 115도씩,
+          // 그래도 안 되면 돌아서서 길을 반대로 따라간다. 비켜 간 뒤 4 m 넘게 나아갔으면 다시 처음부터 센다 (골목에서 일찍 멈추던 문제).
+          if (follow) {
+            if (d - dAt > 4) tries = 0;
+            const k = follow === 'left' ? 1 : -1, A = [k * 1.2, -k * 1.2, k * 2, -k * 2, PI];
+            if (tries < A.length) {
+              if (A[tries] === PI) base += PI;
+              W.h = base + (A[tries] === PI ? 0 : A[tries]); tries++; detours++; dAt = d; mid = d + 20; side = A[tries - 1] === PI ? 0 : 3; stall = 0; continue;
+            }
+          }
           blocked = true; break;
         }
         W.sync(); await raf();
@@ -391,7 +400,7 @@ async function main() {
     const prev = side('evidence', id); // 다시 붙이면 앞선 조사는 지우지 않고 history 로 남긴다
     const { history = [], ...old } = prev || {};
     fs.writeFileSync(path.join(OUT, 'evidence', id + '.json'), JSON.stringify({ ...e, at: new Date().toISOString(), history: prev ? [...history, old] : [] }, null, 1));
-    writeReport(); print({ ok: true, id, status: VERDICTS[e.verdict] }); return;
+    writeReport(); print({ ok: true, id, status: readFindings().find(x => x.id === id).status }); return;
   }
   if (cmd === 'fix') {
     const id = String(a._[0] || '').toUpperCase(), f = readFindings().find(x => x.id === id);
@@ -448,6 +457,7 @@ async function main() {
     console.error('[FAIL] agent-walk: 데몬이 준비되지 않음\n' + fs.readFileSync(path.join(OUT, 'daemon.log'), 'utf8').slice(-2000)); process.exit(1);
   }
   const s = session();
+  if (!s && cmd === 'stop') { print({ ok: true, stopped: false, note: '켜진 순찰이 없습니다' }); return; } // 시작 전에 stop 부터 하라는 지침과 맞춘다
   if (!s) { console.error('[FAIL] agent-walk: 켜진 순찰이 없습니다. 먼저 start'); process.exit(1); }
   const r = await call(s, cmd, a);
   if (cmd === 'stop') for (let i = 0; i < 100 && session(); i++) await new Promise(res => setTimeout(res, 100)); // 다음 start 가 닫히는 데몬에 붙지 않게
