@@ -1,7 +1,7 @@
 {
   "name": "world-patrol",
   "version": "0.1.0",
-  "description": "Agents that patrol the KO-OP 3D world on foot, record what is built wrong, check it against real sources, and open evidence-based fix PRs.",
+  "description": "Plugin for koreaworld-rpg (KO-OP): agents that patrol the 3D world on foot, record what is built wrong, check it against real sources, and open evidence-based fix PRs.",
   "author": { "name": "acensia" },
   "repository": "https://github.com/acensia/world-patrol",
   "license": "MIT",

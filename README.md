@@ -1,6 +1,6 @@
 # world-patrol
 
-A Claude Code plugin for [KO-OP](https://github.com/yj-yu/koreaworld-rpg), the browser 3D open world of Korea built from public data. Agents walk the world at eye level like a citizen, write down what is built wrong, check it against real sources, and open fix PRs that carry the evidence and before/after captures.
+A plugin for [KO-OP (`koreaworld-rpg`)](https://github.com/yj-yu/koreaworld-rpg), the browser 3D open world of Korea built from public data: an optional add-on that lives in the game repository as a git submodule and adds a world patrol to it. Agents walk the world at eye level like a citizen, write down what is built wrong, check it against real sources, and open fix PRs that carry the evidence and before/after captures.
 
 It checks the world (assets, placement, terrain, data). Rendering quality and performance are out of scope.
 
@@ -23,7 +23,7 @@ A finding moves `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decis
 
 ## Use
 
-As a submodule of the game repository (at `tools/world-patrol`):
+In the game repository (submodule at `tools/world-patrol`):
 
 ```bash
 git submodule update --init tools/world-patrol
@@ -31,15 +31,9 @@ npm run agent:walk -- start --lat 37.5663 --lon 126.9779 --tod 0
 npm run agent:walk -- follow 200 --every 50      # walk the roadside, capture every 50 m, record a video
 npm run agent:walk -- report --sev mid --cat prop-overlap --title "..." --note "..."
 npm run agent:walk -- help
-claude --plugin-dir tools/world-patrol            # load the skill and agents for one session
 ```
 
-As an installed plugin:
-
-```
-/plugin marketplace add acensia/world-patrol
-/plugin install world-patrol@world-patrol-marketplace
-```
+The skill and the two agents are plain Markdown for coding agents. With Claude Code they load for one session with `claude --plugin-dir tools/world-patrol` (the folder also carries a Claude Code manifest for that); other agents can read the files directly.
 
 Captures, videos and findings are written to `out/agent-walk/` in the game checkout, which the game repository ignores. Nothing is uploaded by the tool itself.
 
@@ -58,7 +52,7 @@ Captures, videos and findings are written to `out/agent-walk/` in the game check
 
 # world-patrol (한국어)
 
-공공데이터로 만든 대한민국 3D 오픈월드 [KO-OP](https://github.com/yj-yu/koreaworld-rpg)를 위한 Claude Code plugin 입니다. agent 가 시민처럼 눈높이로 world 를 걸어 다니며 잘못 만들어진 곳을 적고, 실제 자료로 확인한 뒤, 근거와 before/after capture 가 담긴 수정 PR 을 엽니다.
+공공데이터로 만든 대한민국 3D 오픈월드 [KO-OP (`koreaworld-rpg`)](https://github.com/yj-yu/koreaworld-rpg)의 plugin 입니다. 게임 저장소에 git submodule 로 붙어 world 순찰 기능을 더하는 선택 사항 add-on 입니다. agent 가 시민처럼 눈높이로 world 를 걸어 다니며 잘못 만들어진 곳을 적고, 실제 자료로 확인한 뒤, 근거와 before/after capture 가 담긴 수정 PR 을 엽니다.
 
 world 자체(asset, 배치, 지형, data)의 오류를 봅니다. 화질과 성능은 범위 밖입니다.
 
@@ -81,7 +75,7 @@ finding 은 `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decision`
 
 ## 쓰는 법
 
-게임 저장소의 submodule 로 (`tools/world-patrol`):
+게임 저장소에서 (submodule 위치 `tools/world-patrol`):
 
 ```bash
 git submodule update --init tools/world-patrol
@@ -89,15 +83,9 @@ npm run agent:walk -- start --lat 37.5663 --lon 126.9779 --tod 0
 npm run agent:walk -- follow 200 --every 50      # 길가를 따라 걷고 50 m 마다 capture, 영상 녹화
 npm run agent:walk -- report --sev mid --cat prop-overlap --title "..." --note "..."
 npm run agent:walk -- help
-claude --plugin-dir tools/world-patrol            # 이번 session 에 skill 과 agent 불러오기
 ```
 
-설치형 plugin 으로:
-
-```
-/plugin marketplace add acensia/world-patrol
-/plugin install world-patrol@world-patrol-marketplace
-```
+skill 과 agent 두 개는 coding agent 가 읽는 Markdown 입니다. Claude Code 에서는 `claude --plugin-dir tools/world-patrol` 로 한 session 에 불러올 수 있고(그 용도의 Claude Code manifest 도 들어 있습니다), 다른 agent 는 파일을 직접 읽으면 됩니다.
 
 capture, 영상, finding 은 게임 checkout 의 `out/agent-walk/` 에 쌓이고, 게임 저장소는 이 폴더를 ignore 합니다. 도구가 스스로 어디에 올리는 것은 없습니다.
 
