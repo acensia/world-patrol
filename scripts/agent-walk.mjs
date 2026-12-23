@@ -105,7 +105,7 @@ function writeReport() {
         ...(f.shot ? [`- 화면: ${path.relative(OUT, f.shot)}`] : []), ...(f.note ? ['', f.note] : []), '');
     }
   }
-  fs.writeFileSync(REPORT, md.join('\n'));
+  fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(REPORT, md.join('\n'));
   return L;
 }
 
