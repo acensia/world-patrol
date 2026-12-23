@@ -13,7 +13,7 @@ It checks the world (assets, placement, terrain, data). Rendering quality and pe
 | `agents/world-fixer` | Fixes one confirmed finding in a git worktree and opens a draft PR with evidence and before/after captures |
 | `scripts/agent-walk.mjs` | The tool: one headless game session, commands to walk, capture, record video, report, recheck, and build a report page |
 
-A finding moves `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decision` -> `fixed`. It becomes `gone` when someone else's commit removed it, and `doubted` when a fix is called into question. Each finding stores the commit of the world it was seen on.
+A finding moves `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decision`, and after a fix its status follows the pull request: `pr-draft` or `pr` (open) -> `pr-merged`, or `pr-closed` when it was closed without a merge (`fixed` means captures exist but no PR). `upstream` refreshes the PR state. It becomes `gone` when someone else's commit removed it, and a fix that is called into question is marked doubted. Each finding stores the commit of the world it was seen on.
 
 ## Requirements
 
@@ -70,7 +70,7 @@ world 자체(asset, 배치, 지형, data)의 오류를 봅니다. 화질과 성�
 | `agents/world-fixer` | 확인된 finding 한 건을 git worktree 에서 고치고 evidence 와 before/after capture 가 담긴 draft PR 을 엶 |
 | `scripts/agent-walk.mjs` | 도구: headless 게임 하나를 켜 두고 걷기, capture, 영상 녹화, report, recheck, 보고 페이지 만들기 |
 
-finding 은 `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decision` -> `fixed` 로 움직입니다. 다른 사람의 commit 으로 사라지면 `gone`, 수정이 의심스러워지면 `doubted` 입니다. finding 마다 어느 commit 의 world 에서 봤는지 남습니다.
+finding 은 `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decision` 으로 움직이고, 고친 뒤의 상태는 PR 을 따릅니다: `pr-draft` 또는 `pr`(열림) -> `pr-merged`, merge 없이 닫히면 `pr-closed` (`fixed` 는 전후 capture 는 있지만 PR 이 없는 상태). PR 상태는 `upstream` 이 다시 읽습니다. 다른 사람의 commit 으로 사라지면 `gone`, 수정이 의심스러워지면 doubted 표시가 붙습니다. finding 마다 어느 commit 의 world 에서 봤는지 남습니다.
 
 ## 필요한 것
 
