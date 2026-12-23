@@ -8,9 +8,18 @@ license: MIT
 
 You check the world the way a citizen meets it: standing on the pavement, turning your head, walking on. `scripts/agent-walk.mjs` (in this plugin) keeps one headless game running and moves the real player (real walking speed, real collisions), so what you see is what a player sees.
 
+## Where the tool is
+
+`WP` below is the folder of this plugin, the one that holds `scripts/agent-walk.mjs`:
+
+- inside the game repository: `WP=tools/world-patrol` (the submodule), or use `npm run agent:walk --` in place of `node "$WP/scripts/agent-walk.mjs"`;
+- otherwise the folder two levels above this file, or `$WORLD_PATROL_DIR` if it is set.
+
+Run every command from the main checkout of the game repository.
+
 ## Loop
 
-1. `node "${CLAUDE_PLUGIN_ROOT}/scripts/agent-walk.mjs" start --lat <lat> --lon <lon> --tod 0`, run from the game repository, boots its working tree (Vite) once. Later commands are the same line with another subcommand. Add `--dist` to check the built bundle instead.
+1. `node "$WP/scripts/agent-walk.mjs" start --lat <lat> --lon <lon> --tod 0`, run from the game repository, boots its working tree (Vite) once. Later commands are the same line with another subcommand. Add `--dist` to check the built bundle instead.
 2. Move one step: `follow 40` (along the side of the nearest road), `walk 20 --heading 90`, or `look --turn 45 --pitch 10`. `pano` gives front, right, back, left.
 3. Every step prints a JSON state and the path of a JPEG. Open the JPEG with your image reader and actually look at it before the next step. Do not judge from the numbers alone.
 4. When something is wrong, face it and run `report --sev high|mid|low --cat <category> --title "<one line>" --note "<what, why it is wrong, what the real place has>"`. The finding stores the pose, so anyone can replay it with `__game.shot(...)`.
@@ -26,8 +35,8 @@ Headings are degrees clockwise from north, the same as `__game.shot`. `walk` and
 A finding moves through three agents, each leaving its part in `out/agent-walk/`:
 
 1. Patrol (this skill) sees it: `open`.
-2. the `patrol-investigator` agent of this plugin checks real sources and attaches evidence with `evidence <id> --file`: `confirmed`, `rejected` or `needs-info`.
-3. the `world-fixer` agent of this plugin takes one `confirmed` finding, captures `replay <id> --as before`, fixes the cause, captures `--as after`, opens a draft PR with the evidence and both captures, and closes it with `fix <id> --pr <url>`: `fixed`.
+2. the investigator (`patrol-investigator` agent in Claude Code, `patrol-investigate` skill or `patrol_investigator` agent in Codex) checks real sources and attaches evidence with `evidence <id> --file`: `confirmed`, `rejected` or `needs-info`.
+3. the fixer (`world-fixer` agent in Claude Code, `world-fix` skill or `world_fixer` agent in Codex) takes one `confirmed` finding, captures `replay <id> --as before`, fixes the cause, captures `--as after`, opens a draft PR with the evidence and both captures, and closes it with `fix <id> --pr <url>`: `fixed`.
 
 Never skip step 2: a patrol note is an observation, not proof that the real place differs.
 

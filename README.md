@@ -33,7 +33,12 @@ npm run agent:walk -- report --sev mid --cat prop-overlap --title "..." --note "
 npm run agent:walk -- help
 ```
 
-The skill and the two agents are plain Markdown for coding agents. With Claude Code they load for one session with `claude --plugin-dir tools/world-patrol` (the folder also carries a Claude Code manifest for that); other agents can read the files directly.
+The instructions are plain Markdown for coding agents, packaged for two of them:
+
+- **Claude Code**: `claude --plugin-dir tools/world-patrol` loads the skills and the `patrol-investigator` and `world-fixer` agents for one session (`.claude-plugin/`, `agents/`, `skills/`).
+- **Codex**: the same three roles are skills (`world-patrol`, `patrol-investigate`, `world-fix`). Link them where Codex looks, `ln -s "$PWD/tools/world-patrol/skills" .agents/skills`, or copy the agent role files from `codex/agents/*.toml` into `.codex/agents/`. `.codex-plugin/plugin.json` is the Codex plugin manifest.
+
+Other agents can read the files directly.
 
 Captures, videos and findings are written to `out/agent-walk/` in the game checkout, which the game repository ignores. Nothing is uploaded by the tool itself.
 
@@ -85,7 +90,12 @@ npm run agent:walk -- report --sev mid --cat prop-overlap --title "..." --note "
 npm run agent:walk -- help
 ```
 
-skill 과 agent 두 개는 coding agent 가 읽는 Markdown 입니다. Claude Code 에서는 `claude --plugin-dir tools/world-patrol` 로 한 session 에 불러올 수 있고(그 용도의 Claude Code manifest 도 들어 있습니다), 다른 agent 는 파일을 직접 읽으면 됩니다.
+지침은 coding agent 가 읽는 Markdown 이고, 두 가지 agent 사양으로 묶여 있습니다.
+
+- **Claude Code**: `claude --plugin-dir tools/world-patrol` 로 한 session 에 skill 과 `patrol-investigator`, `world-fixer` agent 를 불러옵니다 (`.claude-plugin/`, `agents/`, `skills/`).
+- **Codex**: 같은 세 역할이 skill 입니다 (`world-patrol`, `patrol-investigate`, `world-fix`). Codex 가 찾는 자리에 연결하거나(`ln -s "$PWD/tools/world-patrol/skills" .agents/skills`), `codex/agents/*.toml` 의 agent role 파일을 `.codex/agents/` 로 복사합니다. `.codex-plugin/plugin.json` 은 Codex plugin manifest 입니다.
+
+다른 agent 는 파일을 직접 읽으면 됩니다.
 
 capture, 영상, finding 은 게임 checkout 의 `out/agent-walk/` 에 쌓이고, 게임 저장소는 이 폴더를 ignore 합니다. 도구가 스스로 어디에 올리는 것은 없습니다.
 
