@@ -1,0 +1,12 @@
+{
+  "name": "world-patrol-marketplace",
+  "owner": { "name": "acensia" },
+  "metadata": { "description": "Patrol, investigate and fix agents for the KO-OP 3D world of Korea." },
+  "plugins": [
+    {
+      "name": "world-patrol",
+      "source": "./",
+      "description": "Agents that patrol the KO-OP 3D world on foot, record what is built wrong, check it against real sources, and open evidence-based fix PRs."
+    }
+  ]
+}
